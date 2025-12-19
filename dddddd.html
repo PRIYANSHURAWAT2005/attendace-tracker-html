@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Attendance Tracker — BCA (Final)</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Poppins -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --sky:#60bfff; --sun:#ffd166; --accent:#ffc107;
+  --panel:#ffffff; --muted:#536070; --success:#4caf50; --danger:#f44336;
+  --card-shadow: 0 12px 36px rgba(14,35,60,0.06);
+  --radius:14px;
+}
+*{box-sizing:border-box}
+body{ margin:0; font-family:"Poppins",system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+  -webkit-font-smoothing:antialiased; background: linear-gradient(180deg,#fffaf0 0%, #eaf7ff 100%);
+  color:#092031; padding:22px; min-height:100vh;
+}
+/* subtle abstract waves */
+.wavy-bg{ position:fixed; inset:0; z-index:0; pointer-events:none; opacity:0.18; }
+.wrap{ position:relative; z-index:1; max-width:1180px; margin:0 auto; }
+
+/* header */
+header{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
+.brand{ display:flex; gap:12px; align-items:center; }
+.logo{ width:56px; height:56px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:white; font-weight:800; background:linear-gradient(135deg,var(--sky),#7ed1ff); box-shadow:0 8px 22px rgba(96,191,255,0.12); font-size:20px; }
+h1{ margin:0; font-size:20px }
+.sub{ color:var(--muted); font-size:13px }
+
+/* controls top-right */
+.controls{ display:flex; gap:8px; align-items:center; }
+select, input[type="date"]{ padding:8px 10px; border-radius:10px; border:1px solid #eef7ff; font-weight:700; background:white; }
+.btn{ padding:9px 12px; border-radius:10px; border:none; cursor:pointer; font-weight:700; transition:transform .12s }
+.btn:active{ transform:translateY(1px) }
+.btn-primary{ background:linear-gradient(90deg,var(--sun),#ffc857); color:#062028; box-shadow:0 8px 20px rgba(255,184,58,0.12) }
+.btn-sky{ background:linear-gradient(90deg,var(--sky),#7ed1ff); color:#062028; box-shadow:0 8px 20px rgba(96,191,255,0.08) }
+.btn-blue{ background: linear-gradient(90deg,#3aa0ff,#2f8ef7); color:white; box-shadow:0 10px 26px rgba(47,142,247,0.12); }
+
+/* layout */
+.cards{ display:flex; gap:12px; margin-bottom:12px }
+.card{ flex:1; border-radius:12px; padding:14px; background:linear-gradient(180deg,#fff,#fbfeff); box-shadow:var(--card-shadow); display:flex; justify-content:space-between; align-items:center; }
+.label{ color:var(--muted); font-weight:700; font-size:13px } .value{ font-weight:800; font-size:20px; color:#042b3b }
+
+/* grid */
+.grid{ display:grid; grid-template-columns: 1fr 380px; gap:14px; align-items:start; animation:fadeIn .5s both; }
+.panel{ background:var(--panel); border-radius:12px; padding:14px; box-shadow:var(--card-shadow); }
+
+/* table */
+table{ width:100%; border-collapse:collapse; font-size:14px; }
+thead th{ text-align:left; padding:10px 12px; color:white; background: linear-gradient(90deg,var(--sky), #7ed1ff); border-radius:6px; position:sticky; top:0; z-index:2 }
+tbody td{ padding:10px 12px; vertical-align:middle; border-bottom:1px solid #f2f8fc; background:linear-gradient(180deg,#fff,#fbfeff) }
+tbody tr:hover td{ background:#f4fbff }
+.student-row{ display:flex; gap:12px; align-items:center }
+.avatar{ width:44px; height:44px; border-radius:50%; overflow:hidden; box-shadow:0 6px 16px rgba(9,32,49,0.06); border:1px solid rgba(0,0,0,0.04) }
+.avatar img{ width:100%; height:100%; object-fit:cover }
+
+/* buttons in row */
+.small-btn{ padding:7px 10px; border-radius:9px; font-weight:700; border:none; cursor:pointer; transition:transform .12s }
+.small-btn:active{ transform:translateY(1px) }
+.present{ background:linear-gradient(90deg,#66bb6a,#2e7d32); color:white }
+.absent{ background:linear-gradient(90deg,#ff9580,#e74c3c); color:white }
+
+/* right panel chart */
+.chart-wrap{ width:100%; height:260px; }
+
+/* summary */
+.summary{ display:flex; justify-content:center; gap:18px; margin-top:10px }
+.summary .item{text-align:center}
+.summary .num{ font-weight:800; font-size:20px; color:#042b3b }
+
+/* modal */
+.modal-backdrop{ position:fixed; inset:0; background:rgba(8,16,30,0.45); display:flex; align-items:center; justify-content:center; z-index:9999; }
+.modal{ width:720px; max-width:94%; background:white; border-radius:12px; padding:16px; box-shadow:var(--card-shadow); }
+
+/* animations */
+@keyframes fadeIn { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+@media (max-width:1000px){ .grid{ grid-template-columns:1fr } .controls{ flex-direction:column; align-items:flex-end } }
+
+/* toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: linear-gradient(90deg,#4caf50,#2e7d32);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+  opacity: 0;
+  transform: translateY(20px);
+  animation: slideUpFade 0.4s ease forwards;
+  z-index: 99999;
+}
+@keyframes slideUpFade { to { opacity: 1; transform: translateY(0); } }
+
+/* small helpers inside manage modal */
+.manage-input{ width:100%; padding:8px 10px; border-radius:8px; border:1px solid #eef7ff; font-weight:700; }
+.manage-list td{ vertical-align:middle; }
+.manage-actions button{ margin-left:6px; }
+</style>
+</head>
+<body>
+
+<!-- decorative waves -->
+<div class="wavy-bg" aria-hidden="true">
+  <svg viewBox="0 0 1200 600" preserveAspectRatio="none" style="width:1200px;height:400px">
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#60bfff" stop-opacity="0.18"/><stop offset="1" stop-color="#ffd166" stop-opacity="0.12"/></linearGradient></defs>
+    <g fill="url(#g)"><path d="M0,200 C220,120 420,300 600,220 C780,140 980,260 1200,180 L1200,600 L0,600 Z"></path></g>
+  </svg>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">AT</div>
+      <div>
+        <h1>Attendance Tracker</h1>
+        <div class="sub">BCA Sections — Subjects & CSV Export</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <label class="sub" style="margin-right:6px">Section</label>
+      <select id="sectionSelect" aria-label="Select section"></select>
+
+      <label class="sub" style="margin-left:8px; margin-right:6px">Subject</label>
+      <select id="subjectSelect" aria-label="Select subject">
+        <option>Java</option><option>Python</option><option>DBMS</option><option>Maths</option>
+      </select>
+
+      <label class="sub" style="margin-left:8px; margin-right:6px">Date</label>
+      <input type="date" id="datePicker" />
+
+      <!-- Export CSV button -->
+      <button id="exportBtn" class="btn btn-blue" title="Export attendance for selected Section/Subject/Date">💾 Export CSV</button>
+
+      <!-- Manage Students button -->
+      <button id="manageBtn" class="btn btn-sky" title="Manage students for current section">👥 Manage Students</button>
+
+      <button id="markAllPresentTop" class="btn btn-sky">Mark All Present</button>
+      <button id="markAllAbsentTop" class="btn btn-primary">Mark All Absent</button>
+      <button id="clearAllTop" class="btn btn-sky" style="background:linear-gradient(90deg,#ff8a80,#f44336); color:white">Clear All</button>
+    </div>
+  </header>
+
+  <div class="cards">
+    <div class="card"><div><div class="label">Section</div><div class="value" id="sectionLabel">BCA-1</div></div><div style="font-size:34px;opacity:0.12">👥</div></div>
+    <div class="card"><div><div class="label">Present</div><div class="value" id="presentCount">0</div></div><div style="font-size:34px;opacity:0.12">✅</div></div>
+    <div class="card"><div><div class="label">Absent</div><div class="value" id="absentCount">0</div></div><div style="font-size:34px;opacity:0.12">❌</div></div>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div style="font-weight:800">Attendance — <span id="dateHeading" style="color:var(--muted)"></span> • <span id="subjectLabel" style="color:var(--muted)"></span></div>
+        <div>
+          <input id="searchInput" placeholder="Search name or # (press Enter)" style="padding:8px 10px; border-radius:10px; border:1px solid #eef7ff; font-weight:700" />
+          <select id="filterSelect" style="padding:8px 10px; border-radius:10px; border:1px solid #eef7ff; font-weight:700">
+            <option value="all">All</option><option value="present">Present</option><option value="absent">Absent</option><option value="unmarked">Unmarked</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="max-height:520px; overflow:auto; border-radius:10px;">
+        <table aria-describedby="Attendance table">
+          <thead>
+            <tr><th style="width:60px">#</th><th>Student</th><th style="text-align:right; width:220px">Mark</th></tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+        <div style="font-weight:800" id="summaryTitle">Attendance Summary</div>
+        <div class="sub">Selected date & subject</div>
+      </div>
+
+      <div class="chart-wrap"><canvas id="attendanceChart"></canvas></div>
+
+      <div class="summary"><div class="item"><div class="num" id="piePresent">0</div><div class="sub">Present</div></div><div class="item"><div class="num" id="pieAbsent">0</div><div class="sub">Absent</div></div></div>
+
+      <div style="margin-top:12px; display:flex; gap:8px; flex-direction:column">
+        <button class="btn btn-sky" onclick="markAll('present')">Mark All Present</button>
+        <button class="btn btn-primary" onclick="markAll('absent')">Mark All Absent</button>
+        <button class="btn btn-sky" style="background:linear-gradient(90deg,#ff8a80,#f44336); color:white" onclick="clearAll()">Clear All</button>
+      </div>
+    </aside>
+  </div>
+
+  <footer style="margin-top:14px; color:var(--muted); text-align:center">Made with ❤️ — Attendance Tracker</footer>
+</div>
+
+<!-- history modal -->
+<div id="historyModal" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div><strong id="histTitle">Name</strong><div id="histSection" class="sub"></div></div>
+      <button class="btn btn-sky" onclick="closeHistory()">Close</button>
+    </div>
+    <div style="margin-top:10px; max-height:320px; overflow:auto">
+      <table style="width:100%; border-collapse:collapse;"><thead><tr><th style="text-align:left">Date</th><th style="text-align:right">Status</th></tr></thead><tbody id="historyTable"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- manage students modal -->
+<div id="manageStudentsModal" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div><strong>Manage Students</strong><div id="manageSectionLabel" class="sub"></div></div>
+      <div>
+        <button class="btn btn-sky" id="closeManageBtn">Close</button>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+        <input id="newStudentName" class="manage-input" placeholder="Type student name and press Add" />
+        <button id="addStudentBtn" class="btn btn-blue">Add</button>
+      </div>
+
+      <div style="max-height:360px; overflow:auto;">
+        <table style="width:100%; border-collapse:collapse;" class="manage-list">
+          <thead><tr><th style="width:80px">Roll</th><th>Name</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody id="manageTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Full tracker with Manage Students modal */
+const SECTIONS = ['BCA-1','BCA-2'];
+const DEFAULT_NAMES = {
+  'BCA-1': [
+    "Aarav","Vivaan","Aditya","Vihaan","Arjun","Sai","Reyansh","Krishna","Ishaan","Rohan",
+    "Anaya","Diya","Isha","Aadhya","Sara","Pari","Navya","Aarohi","Mira","Myra",
+    "Karan","Kabir","Manav","Aryan","Rudra","Dev","Atharv","Shaurya","Arnav","Hriday",
+    "Avni","Meera","Aanya","Tara","Anika","Nisha","Riya","Saanvi","Kriti","Tanvi",
+    "Rahul","Abhinav","Nikhil","Siddharth","Rajat","Laksh","Manish","Deepak","Harsh","Yash",
+    "Simran","Sneha","Priya","Neha","Kavya","Pooja","Aishwarya","Sakshi","Ira","Chaitra"
+  ],
+  'BCA-2': [
+    "Devansh","Tushar","Akshay","Siddhant","Mohit","Yuvraj","Gautam","Samar","Ritvik","Rishabh",
+    "Iraja","Niharika","Bhavya","Shruti","Aarohi","Prisha","Tanisha","Divya","Esha","Gargi",
+    "Vikram","Shaan","Tejas","Mayank","Akash","Ritik","Saurabh","Vinay","Pranav","Kushal",
+    "Rhea","Kajal","Smriti","Roshni","Bhakti","Shreya","Mansi","Zara","Alia","Nandini",
+    "Kunal","Ritesh","Sumeet","Ankit","Vaman","Sachin","Dilip","Ramesh","Uday","Rohit",
+    "Ekta","Pallavi","Neerja","Shraddha","Yamini","Sheetal","Anushka","Harini","Veda","Tarini"
+  ]
+};
+
+// storage keys
+const STORAGE_KEY = 'att_final_v2';
+const STUDENT_LIST_KEY = 'att_students_v2';
+let store = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+let studentsStore = JSON.parse(localStorage.getItem(STUDENT_LIST_KEY) || '{}');
+
+// ensure defaults
+SECTIONS.forEach(s => {
+  if (!store[s]) store[s] = {};
+  if (!studentsStore[s]) studentsStore[s] = DEFAULT_NAMES[s].map((n,i)=>({roll: String(i+1).padStart(3,'0'), name:n}));
+});
+
+function saveStore(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
+function saveStudents(){ localStorage.setItem(STUDENT_LIST_KEY, JSON.stringify(studentsStore)); }
+function avatarUrl(seed,size=128){ return `https://i.pravatar.cc/${size}?u=${encodeURIComponent(seed)}`; }
+function getAttendanceRecord(section, subject, date){ store[section]=store[section]||{}; store[section][subject]=store[section][subject]||{}; return store[section][subject][date]||{}; }
+function setAttendanceRecord(section, subject, date, rec){ store[section]=store[section]||{}; store[section][subject]=store[section][subject]||{}; store[section][subject][date]=rec; saveStore(); }
+
+/* UI refs */
+const sectionSelect = document.getElementById('sectionSelect');
+const subjectSelect = document.getElementById('subjectSelect');
+const datePicker = document.getElementById('datePicker');
+const tableBody = document.getElementById('tableBody');
+const sectionLabel = document.getElementById('sectionLabel');
+const presentCountEl = document.getElementById('presentCount');
+const absentCountEl = document.getElementById('absentCount');
+const piePresentEl = document.getElementById('piePresent');
+const pieAbsentEl = document.getElementById('pieAbsent');
+const dateHeading = document.getElementById('dateHeading');
+const subjectLabel = document.getElementById('subjectLabel');
+const searchInput = document.getElementById('searchInput');
+const filterSelect = document.getElementById('filterSelect');
+
+const exportBtn = document.getElementById('exportBtn');
+const manageBtn = document.getElementById('manageBtn');
+const manageModal = document.getElementById('manageStudentsModal');
+const manageTableBody = document.getElementById('manageTableBody');
+const newStudentName = document.getElementById('newStudentName');
+const addStudentBtn = document.getElementById('addStudentBtn');
+const closeManageBtn = document.getElementById('closeManageBtn');
+const manageSectionLabel = document.getElementById('manageSectionLabel');
+
+const markAllPresentTop = document.getElementById('markAllPresentTop');
+const markAllAbsentTop = document.getElementById('markAllAbsentTop');
+const clearAllTop = document.getElementById('clearAllTop');
+
+let currentSection = SECTIONS[0];
+let currentSubject = subjectSelect.value || 'Java';
+
+/* Chart */
+const ctx = document.getElementById('attendanceChart').getContext('2d');
+let chart = new Chart(ctx, {
+  type: 'pie',
+  data: { labels:['Present','Absent'], datasets:[{ data:[0,0], backgroundColor:['#4caf50','#f44336'] }] },
+  options: { plugins:{ legend:{ position:'bottom' } }, animation:{ animateScale:true } }
+});
+
+/* Helpers */
+function isoToday(){ const d=new Date(); const off=d.getTimezoneOffset()*60000; return (new Date(d-off)).toISOString().slice(0,10); }
+function showToast(message, isWarning = false) {
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  if (isWarning) toast.style.background = 'linear-gradient(90deg,#ff9800,#ef6c00)';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.style.transition = 'opacity 0.4s, transform 0.4s';
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(20px)';
+    setTimeout(() => toast.remove(), 400);
+  }, 2500);
+}
+
+/* Init UI */
+function init(){
+  // populate section select
+  sectionSelect.innerHTML=''; SECTIONS.forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=s; sectionSelect.appendChild(o); });
+  sectionSelect.value = currentSection;
+
+  // date
+  datePicker.value = isoToday();
+  dateHeading.textContent = datePicker.value;
+
+  // subject label
+  subjectLabel.textContent = currentSubject;
+
+  // events
+  sectionSelect.addEventListener('change', ()=> { currentSection = sectionSelect.value; sectionLabel.textContent=currentSection; renderTable(); updateSummary(); });
+  subjectSelect.addEventListener('change', ()=> { currentSubject = subjectSelect.value; subjectLabel.textContent=currentSubject; renderTable(); updateSummary(); });
+  datePicker.addEventListener('change', ()=> { dateHeading.textContent = datePicker.value; renderTable(); });
+  searchInput.addEventListener('keydown', (e)=>{ if (e.key==='Enter') renderTable(); });
+  filterSelect.addEventListener('change', renderTable);
+  markAllPresentTop.addEventListener('click', ()=> markAll('present'));
+  markAllAbsentTop.addEventListener('click', ()=> markAll('absent'));
+  clearAllTop.addEventListener('click', clearAll);
+
+  // export
+  exportBtn.addEventListener('click', ()=> exportAttendance(currentSection, currentSubject, datePicker.value));
+
+  // manage modal
+  manageBtn.addEventListener('click', openManageStudents);
+  closeManageBtn.addEventListener('click', closeManageStudents);
+  addStudentBtn.addEventListener('click', ()=> { addStudentFromInput(); });
+  newStudentName.addEventListener('keydown', (e)=> { if (e.key === 'Enter') addStudentFromInput(); });
+
+  // initial render
+  sectionLabel.textContent = currentSection;
+  manageSectionLabel.textContent = currentSection;
+  renderTable(); updateSummary();
+}
+
+/* Render student list table */
+function renderTable(){
+  tableBody.innerHTML = '';
+  const date = datePicker.value;
+  const rec = getAttendanceRecord(currentSection, currentSubject, date);
+  const students = studentsStore[currentSection] || [];
+  const filter = filterSelect.value;
+  const q = (searchInput.value||'').trim().toLowerCase();
+
+  let present = 0, absent = 0;
+
+  students.forEach((stu, idx) => {
+    const status = rec[stu.name] || '';
+    if (q){
+      const serial = String(idx+1);
+      if (!stu.name.toLowerCase().includes(q) && !serial.startsWith(q) && !stu.roll.includes(q)) return;
+    }
+    if (filter === 'present' && status !== 'present') return;
+    if (filter === 'absent' && status !== 'absent') return;
+    if (filter === 'unmarked' && status !== '') return;
+
+    if (status === 'present') present++; else if (status === 'absent') absent++;
+
+    const tr = document.createElement('tr');
+
+    const tdIdx = document.createElement('td'); tdIdx.textContent = idx+1;
+    const tdStudent = document.createElement('td');
+    const studentRow = document.createElement('div'); studentRow.className='student-row'; studentRow.style.cursor='pointer';
+    const avatarDiv = document.createElement('div'); avatarDiv.className='avatar';
+    const img = document.createElement('img'); img.src = avatarUrl(currentSection + '|' + stu.roll + '|' + stu.name, 128); img.alt = stu.name;
+    avatarDiv.appendChild(img);
+    const nameDiv = document.createElement('div'); nameDiv.innerHTML = `<div class="name">${stu.name}</div><div style="color:var(--muted);font-size:12px">Roll: ${stu.roll}</div>`;
+    studentRow.appendChild(avatarDiv); studentRow.appendChild(nameDiv);
+    tdStudent.appendChild(studentRow);
+
+    const tdActions = document.createElement('td'); tdActions.style.textAlign='right'; tdActions.className='status-buttons';
+    const btnP = document.createElement('button'); btnP.className='small-btn present'; btnP.textContent='Present';
+    const btnA = document.createElement('button'); btnA.className='small-btn absent'; btnA.textContent='Absent';
+    btnP.addEventListener('click', (ev)=> { ev.stopPropagation(); markStudent(stu.name,'present'); animateBtn(btnP); });
+    btnA.addEventListener('click', (ev)=> { ev.stopPropagation(); markStudent(stu.name,'absent'); animateBtn(btnA); });
+
+    tdActions.appendChild(btnP); tdActions.appendChild(btnA);
+
+    tr.appendChild(tdIdx); tr.appendChild(tdStudent); tr.appendChild(tdActions);
+    tableBody.appendChild(tr);
+
+    // open history when clicking studentRow
+    studentRow.addEventListener('click', ()=> openHistory(stu.name));
+  });
+
+  presentCountEl.textContent = present; absentCountEl.textContent = absent;
+  piePresentEl.textContent = present; pieAbsentEl.textContent = absent;
+  chart.data.datasets[0].data = [present, absent];
+  chart.options.plugins.title = { display:true, text: `Attendance Summary — ${currentSubject}` };
+  chart.update();
+}
+
+/* small button animation */
+function animateBtn(el){ el.style.transform='scale(0.98)'; setTimeout(()=> el.style.transform='',120); }
+
+/* Mark single student */
+function markStudent(name, status){
+  const date = datePicker.value;
+  const rec = getAttendanceRecord(currentSection, currentSubject, date);
+  rec[name] = status;
+  setAttendanceRecord(currentSection, currentSubject, date, rec);
+  renderTable();
+}
+
+/* Mark all */
+function markAll(status){
+  const date = datePicker.value;
+  const students = studentsStore[currentSection] || [];
+  const rec = getAttendanceRecord(currentSection, currentSubject, date);
+  students.forEach(s => rec[s.name] = status);
+  setAttendanceRecord(currentSection, currentSubject, date, rec);
+  renderTable();
+}
+
+/* Clear all for date */
+function clearAll(){
+  if (!confirm(`Clear attendance for ${currentSection} - ${currentSubject} on ${datePicker.value}?`)) return;
+  store[currentSection] = store[currentSection] || {};
+  store[currentSection][currentSubject] = store[currentSection][currentSubject] || {};
+  store[currentSection][currentSubject][datePicker.value] = {};
+  saveStore();
+  renderTable();
+}
+
+/* Update summary & chart */
+function updateSummary(){
+  const date = datePicker.value;
+  const rec = getAttendanceRecord(currentSection, currentSubject, date);
+  const students = studentsStore[currentSection] || [];
+  let present=0, absent=0;
+  students.forEach(s => { if (rec[s.name]==='present') present++; else if (rec[s.name]==='absent') absent++; });
+  presentCountEl.textContent = present; absentCountEl.textContent = absent;
+  piePresentEl.textContent = present; pieAbsentEl.textContent = absent;
+
+  chart.data.datasets[0].data = [present, absent];
+  chart.options.plugins.title = { display:true, text: `Attendance Summary — ${currentSubject}` };
+  chart.update();
+
+  document.getElementById('subjectLabel').textContent = currentSubject;
+  document.getElementById('dateHeading').textContent = date;
+}
+
+/* Student history modal */
+function openHistory(name){
+  const modal = document.getElementById('historyModal');
+  document.getElementById('histTitle').textContent = name;
+  document.getElementById('histSection').textContent = `${currentSection} — ${currentSubject}`;
+  const histTable = document.getElementById('historyTable'); histTable.innerHTML='';
+  const recs = store[currentSection] && store[currentSection][currentSubject] ? store[currentSection][currentSubject] : {};
+  const dates = Object.keys(recs).sort().reverse();
+  if (dates.length===0){
+    const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan=2; td.textContent='No records yet'; td.style.textAlign='center'; tr.appendChild(td); histTable.appendChild(tr);
+  } else {
+    dates.forEach(d => {
+      const st = (recs[d]||{})[name] || '';
+      const tr=document.createElement('tr');
+      const td1=document.createElement('td'); td1.textContent=d;
+      const td2=document.createElement('td'); td2.style.textAlign='right'; td2.textContent = st?st.toUpperCase():'UNMARKED';
+      tr.appendChild(td1); tr.appendChild(td2); histTable.appendChild(tr);
+    });
+  }
+  modal.style.display='flex';
+}
+function closeHistory(){ document.getElementById('historyModal').style.display='none'; }
+
+/* Export attendance CSV (Roll,Name,Subject,Status) with toast */
+function exportAttendance(section, subject, date){
+  const rec = getAttendanceRecord(section, subject, date);
+  const students = studentsStore[section] || [];
+  if (students.length === 0) { showToast('⚠️ No students found to export', true); return; }
+  const rows = [['Roll','Name','Subject','Status'], ...students.map(s => {
+    const st = rec[s.name] || 'Unmarked';
+    return [s.roll, s.name, subject, st.charAt(0).toUpperCase()+st.slice(1)];
+  })];
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${section}_${subject}_${date}_attendance.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast(`✅ Exported successfully: ${section} • ${subject} (${date})`);
+}
+
+/* ---------------- Manage Students Modal ---------------- */
+
+/* Open modal and render list for current section */
+function openManageStudents(){
+  manageModal.style.display = 'flex';
+  manageSectionLabel.textContent = currentSection;
+  newStudentName.value = '';
+  renderManageList();
+}
+
+/* Close modal */
+function closeManageStudents(){
+  manageModal.style.display = 'none';
+}
+
+/* Render manage list */
+function renderManageList(){
+  manageTableBody.innerHTML = '';
+  const students = studentsStore[currentSection] || [];
+  students.forEach((s, idx) => {
+    const tr = document.createElement('tr');
+
+    const tdRoll = document.createElement('td'); tdRoll.textContent = s.roll;
+    const tdName = document.createElement('td');
+    const input = document.createElement('input');
+    input.value = s.name;
+    input.className = 'manage-input';
+    input.addEventListener('blur', ()=> { saveEditName(idx, input.value); });
+    input.addEventListener('keydown', (e)=>{ if (e.key==='Enter'){ input.blur(); } });
+    tdName.appendChild(input);
+
+    const tdActions = document.createElement('td'); tdActions.style.textAlign='right'; tdActions.className='manage-actions';
+    const delBtn = document.createElement('button'); delBtn.className='btn btn-primary'; delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', ()=> { deleteStudent(idx); });
+    tdActions.appendChild(delBtn);
+
+    tr.appendChild(tdRoll); tr.appendChild(tdName); tr.appendChild(tdActions);
+    manageTableBody.appendChild(tr);
+  });
+}
+
+/* Add student from input (auto roll) */
+function addStudentFromInput(){
+  const name = (newStudentName.value||'').trim();
+  if (!name){ showToast('⚠️ Enter a name to add', true); return; }
+  const students = studentsStore[currentSection] || [];
+  const nextRoll = String(students.length + 1).padStart(3,'0');
+  students.push({ roll: nextRoll, name });
+  studentsStore[currentSection] = students;
+  saveStudents();
+  newStudentName.value = '';
+  renderManageList();
+  renderTable();
+  showToast(`✅ Student added: ${name}`);
+}
+
+/* Save edited name auto (index, newName) */
+function saveEditName(idx, newName){
+  newName = (newName||'').trim();
+  if (!newName) { showToast('⚠️ Name cannot be empty', true); renderManageList(); return; }
+  studentsStore[currentSection][idx].name = newName;
+  saveStudents();
+  renderTable();
+  showToast('✅ Name updated');
+}
+
+/* Delete student by index and reassign rolls */
+function deleteStudent(idx){
+  if (!confirm('Delete this student?')) return;
+  const students = studentsStore[currentSection] || [];
+  students.splice(idx,1);
+  // reassign rolls sequentially
+  students.forEach((s,i)=> s.roll = String(i+1).padStart(3,'0'));
+  studentsStore[currentSection] = students;
+  saveStudents();
+  renderManageList();
+  renderTable();
+  showToast('✅ Student deleted');
+}
+
+/* ------------------------------------------------------ */
+
+/* start */
+init();
+</script>
+</body>
+</html>
